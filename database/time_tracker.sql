@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS time_records (
 -- Insertar usuario administrador por defecto
 -- Contraseña: admin123 (hasheada con password_hash de PHP)
 INSERT INTO users (username, password, role) VALUES 
-('admin', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin')
+('admin', '$2y$10$jrCE4F8zXBR5JeL.5QY1y.cJ4qKu8FkIoBVncyeCMNT4OdA4LzXVe', 'admin')
 ON DUPLICATE KEY UPDATE username = username;
 
 -- Insertar algunos proyectos de ejemplo
