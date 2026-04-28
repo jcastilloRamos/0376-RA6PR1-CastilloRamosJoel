@@ -84,13 +84,13 @@ class TimeRecord {
                 ];
             }
 
-            // Calcular horas trabajadas
+            // Calcular horas trabajadas usando TIMESTAMPDIFF
             $entryTime = new DateTime($record['entry_time']);
             $exitTime = new DateTime();
             $interval = $entryTime->diff($exitTime);
-            $hours = $interval->h + ($interval->i / 60);
+            $hours = $interval->h + ($interval->i / 60) + ($interval->s / 3600);
 
-            // Actualizar registro
+            // Actualizar registro con salida y horas
             $stmt = $this->db->prepare(
                 "UPDATE {$this->table} SET exit_time = NOW(), hours = ? WHERE id = ?"
             );
@@ -101,7 +101,7 @@ class TimeRecord {
                 return [
                     'success' => true,
                     'message' => 'Salida registrada exitosamente',
-                    'hours' => $hours,
+                    'hours' => round($hours, 2),
                     'entry_time' => $record['entry_time'],
                     'exit_time' => date('Y-m-d H:i:s')
                 ];
@@ -121,6 +121,56 @@ class TimeRecord {
     }
 
     /**
+     * Asignar proyecto a registro activo
+     * @param int $userId ID del usuario
+     * @param int $projectId ID del proyecto
+     * @return array Resultado de la operación
+     */
+    public function assignProject($userId, $projectId) {
+        try {
+            // Buscar registro activo
+            $checkStmt = $this->db->prepare(
+                "SELECT id FROM {$this->table} WHERE user_id = ? AND exit_time IS NULL"
+            );
+            $checkStmt->execute([$userId]);
+            
+            $record = $checkStmt->fetch();
+
+            if (!$record) {
+                return [
+                    'success' => false,
+                    'message' => 'No tienes un registro de entrada activo'
+                ];
+            }
+
+            // Actualizar proyecto
+            $stmt = $this->db->prepare(
+                "UPDATE {$this->table} SET project_id = ? WHERE id = ?"
+            );
+            
+            $result = $stmt->execute([$projectId, $record['id']]);
+
+            if ($result) {
+                return [
+                    'success' => true,
+                    'message' => 'Proyecto asignado exitosamente'
+                ];
+            } else {
+                return [
+                    'success' => false,
+                    'message' => 'Error al asignar proyecto'
+                ];
+            }
+        } catch (PDOException $e) {
+            error_log("Error asignando proyecto: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Error en el servidor'
+            ];
+        }
+    }
+
+    /**
      * Obtener registro activo de un usuario
      * @param int $userId ID del usuario
      * @return array|null
@@ -128,7 +178,10 @@ class TimeRecord {
     public function getActiveRecord($userId) {
         try {
             $stmt = $this->db->prepare(
-                "SELECT * FROM {$this->table} WHERE user_id = ? AND exit_time IS NULL"
+                "SELECT tr.*, p.name as project_name 
+                 FROM {$this->table} tr 
+                 LEFT JOIN projects p ON tr.project_id = p.id 
+                 WHERE tr.user_id = ? AND tr.exit_time IS NULL"
             );
             $stmt->execute([$userId]);
             return $stmt->fetch();
@@ -281,6 +334,74 @@ class TimeRecord {
             return (int)$result['total'];
         } catch (PDOException $e) {
             error_log("Error contando registros: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Obtener horas trabajadas hoy
+     * @param int $userId ID del usuario
+     * @return float
+     */
+    public function getTodayHours($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(hours), 0) as total 
+                 FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND DATE(entry_time) = CURDATE()
+                 AND exit_time IS NOT NULL"
+            );
+            $stmt->execute([$userId]);
+            $result = $stmt->fetch();
+            return (float)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error calculando horas de hoy: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Obtener registros de la semana actual
+     * @param int $userId ID del usuario
+     * @return array
+     */
+    public function getWeekRecords($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT * FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND YEARWEEK(entry_time) = YEARWEEK(NOW())
+                 AND exit_time IS NOT NULL
+                 ORDER BY entry_time DESC"
+            );
+            $stmt->execute([$userId]);
+            return $stmt->fetchAll();
+        } catch (PDOException $e) {
+            error_log("Error obteniendo registros de la semana: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Obtener total de horas de la semana
+     * @param int $userId ID del usuario
+     * @return float
+     */
+    public function getWeekTotalHours($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(hours), 0) as total 
+                 FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND YEARWEEK(entry_time) = YEARWEEK(NOW())
+                 AND exit_time IS NOT NULL"
+            );
+            $stmt->execute([$userId]);
+            $result = $stmt->fetch();
+            return (float)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error calculando horas de la semana: " . $e->getMessage());
             return 0;
         }
     }
