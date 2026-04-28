@@ -30,28 +30,16 @@ if (!$userModel->isAdmin()) {
 $action = isset($_GET['action']) ? $_GET['action'] : 'index';
 
 switch ($action) {
-    case 'users':
-        handleUsers($userModel);
-        break;
-    
-    case 'user-update':
-        handleUserUpdate($userModel);
+    case 'user-save':
+        handleUserSave($userModel);
         break;
     
     case 'user-delete':
         handleUserDelete($userModel);
         break;
     
-    case 'projects':
-        handleProjects($projectModel);
-        break;
-    
-    case 'project-create':
-        handleProjectCreate($projectModel);
-        break;
-    
-    case 'project-update':
-        handleProjectUpdate($projectModel);
+    case 'project-save':
+        handleProjectSave($projectModel);
         break;
     
     case 'project-delete':
@@ -76,38 +64,59 @@ switch ($action) {
 }
 
 /**
- * Manejar lista de usuarios
+ * Manejar guardar usuario (crear o actualizar)
  */
-function handleUsers($userModel) {
-    $users = $userModel->getAllUsers();
-    include __DIR__ . '/../views/admin/crud.php';
-}
-
-/**
- * Manejar actualización de usuario
- */
-function handleUserUpdate($userModel) {
+function handleUserSave($userModel) {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         header("Location: ../views/admin/crud.php");
         exit();
     }
 
-    $userId = isset($_POST['user_id']) ? (int)$_POST['user_id'] : 0;
-    $data = [
-        'username' => $_POST['username'] ?? '',
-        'password' => $_POST['password'] ?? '',
-        'role' => $_POST['role'] ?? 'empleado'
-    ];
+    $userId = isset($_POST['user_id']) && !empty($_POST['user_id']) ? (int)$_POST['user_id'] : 0;
+    $username = $_POST['username'] ?? '';
+    $password = $_POST['password'] ?? '';
+    $role = $_POST['role'] ?? 'empleado';
 
-    $result = $userModel->update($userId, $data);
-
-    if ($result['success']) {
-        $_SESSION['success_message'] = $result['message'];
-    } else {
-        $_SESSION['error_message'] = $result['message'];
+    // Validaciones
+    if (empty($username)) {
+        $_SESSION['error_message'] = 'El nombre de usuario es requerido';
+        header("Location: ../views/admin/crud.php?view=users");
+        exit();
     }
 
-    header("Location: ../views/admin/crud.php");
+    if ($userId === 0) {
+        // Crear nuevo usuario
+        if (empty($password)) {
+            $_SESSION['error_message'] = 'La contraseña es requerida para nuevos usuarios';
+            header("Location: ../views/admin/crud.php?view=users");
+            exit();
+        }
+
+        $result = $userModel->register($username, $password, $role);
+        
+        if ($result['success']) {
+            $_SESSION['success_message'] = 'Usuario creado exitosamente';
+        } else {
+            $_SESSION['error_message'] = $result['message'];
+        }
+    } else {
+        // Actualizar usuario existente
+        $data = [
+            'username' => $username,
+            'password' => $password,
+            'role' => $role
+        ];
+
+        $result = $userModel->update($userId, $data);
+        
+        if ($result['success']) {
+            $_SESSION['success_message'] = 'Usuario actualizado exitosamente';
+        } else {
+            $_SESSION['error_message'] = $result['message'];
+        }
+    }
+
+    header("Location: ../views/admin/crud.php?view=users");
     exit();
 }
 
@@ -129,72 +138,56 @@ function handleUserDelete($userModel) {
         $_SESSION['error_message'] = $result['message'];
     }
 
-    header("Location: ../views/admin/crud.php");
+    header("Location: ../views/admin/crud.php?view=users");
     exit();
 }
 
 /**
- * Manejar lista de proyectos
+ * Manejar guardar proyecto (crear o actualizar)
  */
-function handleProjects($projectModel) {
-    $projects = $projectModel->getAll();
-    include __DIR__ . '/../views/admin/crud.php';
-}
-
-/**
- * Manejar creación de proyecto
- */
-function handleProjectCreate($projectModel) {
+function handleProjectSave($projectModel) {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         header("Location: ../views/admin/crud.php");
         exit();
     }
 
+    $projectId = isset($_POST['project_id']) && !empty($_POST['project_id']) ? (int)$_POST['project_id'] : 0;
     $name = $_POST['name'] ?? '';
     $expectedHours = isset($_POST['expected_hours']) ? (int)$_POST['expected_hours'] : 40;
 
+    // Validaciones
     if (empty($name)) {
         $_SESSION['error_message'] = 'El nombre del proyecto es requerido';
-        header("Location: ../views/admin/crud.php");
+        header("Location: ../views/admin/crud.php?view=projects");
         exit();
     }
 
-    $result = $projectModel->create($name, $expectedHours);
-
-    if ($result['success']) {
-        $_SESSION['success_message'] = $result['message'];
+    if ($projectId === 0) {
+        // Crear nuevo proyecto
+        $result = $projectModel->create($name, $expectedHours);
+        
+        if ($result['success']) {
+            $_SESSION['success_message'] = 'Proyecto creado exitosamente';
+        } else {
+            $_SESSION['error_message'] = $result['message'];
+        }
     } else {
-        $_SESSION['error_message'] = $result['message'];
+        // Actualizar proyecto existente
+        $data = [
+            'name' => $name,
+            'expected_hours' => $expectedHours
+        ];
+
+        $result = $projectModel->update($projectId, $data);
+        
+        if ($result['success']) {
+            $_SESSION['success_message'] = 'Proyecto actualizado exitosamente';
+        } else {
+            $_SESSION['error_message'] = $result['message'];
+        }
     }
 
-    header("Location: ../views/admin/crud.php");
-    exit();
-}
-
-/**
- * Manejar actualización de proyecto
- */
-function handleProjectUpdate($projectModel) {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        header("Location: ../views/admin/crud.php");
-        exit();
-    }
-
-    $projectId = isset($_POST['project_id']) ? (int)$_POST['project_id'] : 0;
-    $data = [
-        'name' => $_POST['name'] ?? '',
-        'expected_hours' => isset($_POST['expected_hours']) ? (int)$_POST['expected_hours'] : 40
-    ];
-
-    $result = $projectModel->update($projectId, $data);
-
-    if ($result['success']) {
-        $_SESSION['success_message'] = $result['message'];
-    } else {
-        $_SESSION['error_message'] = $result['message'];
-    }
-
-    header("Location: ../views/admin/crud.php");
+    header("Location: ../views/admin/crud.php?view=projects");
     exit();
 }
 
@@ -216,7 +209,7 @@ function handleProjectDelete($projectModel) {
         $_SESSION['error_message'] = $result['message'];
     }
 
-    header("Location: ../views/admin/crud.php");
+    header("Location: ../views/admin/crud.php?view=projects");
     exit();
 }
 
