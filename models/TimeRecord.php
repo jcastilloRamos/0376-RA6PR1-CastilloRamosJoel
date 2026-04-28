@@ -1,0 +1,287 @@
+<?php
+session_start();
+require_once __DIR__ . '/../config/db.php';
+
+/**
+ * Clase TimeRecord para gestionar registros de tiempo
+ */
+class TimeRecord {
+    private $db;
+    private $table = 'time_records';
+
+    public function __construct() {
+        $this->db = Database::getInstance()->getConnection();
+    }
+
+    /**
+     * Registrar entrada (clock in)
+     * @param int $userId ID del usuario
+     * @param int|null $projectId ID del proyecto (opcional)
+     * @return array Resultado de la operación
+     */
+    public function clockIn($userId, $projectId = null) {
+        try {
+            // Verificar si ya tiene un registro activo (sin exit_time)
+            $checkStmt = $this->db->prepare(
+                "SELECT id FROM {$this->table} WHERE user_id = ? AND exit_time IS NULL"
+            );
+            $checkStmt->execute([$userId]);
+            
+            if ($checkStmt->fetch()) {
+                return [
+                    'success' => false,
+                    'message' => 'Ya tienes un registro de entrada activo'
+                ];
+            }
+
+            // Crear nuevo registro
+            $stmt = $this->db->prepare(
+                "INSERT INTO {$this->table} (user_id, project_id, entry_time) VALUES (?, ?, NOW())"
+            );
+            
+            $result = $stmt->execute([$userId, $projectId]);
+
+            if ($result) {
+                return [
+                    'success' => true,
+                    'message' => 'Entrada registrada exitosamente',
+                    'entry_time' => date('Y-m-d H:i:s')
+                ];
+            } else {
+                return [
+                    'success' => false,
+                    'message' => 'Error al registrar entrada'
+                ];
+            }
+        } catch (PDOException $e) {
+            error_log("Error en clockIn: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Error en el servidor'
+            ];
+        }
+    }
+
+    /**
+     * Registrar salida (clock out)
+     * @param int $userId ID del usuario
+     * @return array Resultado de la operación
+     */
+    public function clockOut($userId) {
+        try {
+            // Buscar registro activo
+            $checkStmt = $this->db->prepare(
+                "SELECT id, entry_time FROM {$this->table} WHERE user_id = ? AND exit_time IS NULL"
+            );
+            $checkStmt->execute([$userId]);
+            
+            $record = $checkStmt->fetch();
+
+            if (!$record) {
+                return [
+                    'success' => false,
+                    'message' => 'No tienes un registro de entrada activo'
+                ];
+            }
+
+            // Calcular horas trabajadas
+            $entryTime = new DateTime($record['entry_time']);
+            $exitTime = new DateTime();
+            $interval = $entryTime->diff($exitTime);
+            $hours = $interval->h + ($interval->i / 60);
+
+            // Actualizar registro
+            $stmt = $this->db->prepare(
+                "UPDATE {$this->table} SET exit_time = NOW(), hours = ? WHERE id = ?"
+            );
+            
+            $result = $stmt->execute([$hours, $record['id']]);
+
+            if ($result) {
+                return [
+                    'success' => true,
+                    'message' => 'Salida registrada exitosamente',
+                    'hours' => $hours,
+                    'entry_time' => $record['entry_time'],
+                    'exit_time' => date('Y-m-d H:i:s')
+                ];
+            } else {
+                return [
+                    'success' => false,
+                    'message' => 'Error al registrar salida'
+                ];
+            }
+        } catch (PDOException $e) {
+            error_log("Error en clockOut: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Error en el servidor'
+            ];
+        }
+    }
+
+    /**
+     * Obtener registro activo de un usuario
+     * @param int $userId ID del usuario
+     * @return array|null
+     */
+    public function getActiveRecord($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT * FROM {$this->table} WHERE user_id = ? AND exit_time IS NULL"
+            );
+            $stmt->execute([$userId]);
+            return $stmt->fetch();
+        } catch (PDOException $e) {
+            error_log("Error obteniendo registro activo: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Obtener registros de un usuario
+     * @param int $userId ID del usuario
+     * @param string $startDate Fecha de inicio (opcional)
+     * @param string $endDate Fecha de fin (opcional)
+     * @return array
+     */
+    public function getUserRecords($userId, $startDate = null, $endDate = null) {
+        try {
+            $sql = "SELECT tr.*, p.name as project_name 
+                    FROM {$this->table} tr 
+                    LEFT JOIN projects p ON tr.project_id = p.id 
+                    WHERE tr.user_id = ?";
+            
+            $params = [$userId];
+
+            if ($startDate) {
+                $sql .= " AND DATE(tr.entry_time) >= ?";
+                $params[] = $startDate;
+            }
+
+            if ($endDate) {
+                $sql .= " AND DATE(tr.entry_time) <= ?";
+                $params[] = $endDate;
+            }
+
+            $sql .= " ORDER BY tr.entry_time DESC";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll();
+        } catch (PDOException $e) {
+            error_log("Error obteniendo registros: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Obtener total de horas de un usuario en un período
+     * @param int $userId ID del usuario
+     * @param string $startDate Fecha de inicio
+     * @param string $endDate Fecha de fin
+     * @return float
+     */
+    public function getTotalHours($userId, $startDate, $endDate) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(hours), 0) as total 
+                 FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND DATE(entry_time) BETWEEN ? AND ?
+                 AND exit_time IS NOT NULL"
+            );
+            $stmt->execute([$userId, $startDate, $endDate]);
+            $result = $stmt->fetch();
+            return (float)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error calculando horas totales: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Obtener todos los registros (para admin)
+     * @param string $startDate Fecha de inicio (opcional)
+     * @param string $endDate Fecha de fin (opcional)
+     * @return array
+     */
+    public function getAllRecords($startDate = null, $endDate = null) {
+        try {
+            $sql = "SELECT tr.*, u.username, p.name as project_name 
+                    FROM {$this->table} tr 
+                    JOIN users u ON tr.user_id = u.id 
+                    LEFT JOIN projects p ON tr.project_id = p.id 
+                    WHERE 1=1";
+            
+            $params = [];
+
+            if ($startDate) {
+                $sql .= " AND DATE(tr.entry_time) >= ?";
+                $params[] = $startDate;
+            }
+
+            if ($endDate) {
+                $sql .= " AND DATE(tr.entry_time) <= ?";
+                $params[] = $endDate;
+            }
+
+            $sql .= " ORDER BY tr.entry_time DESC";
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll();
+        } catch (PDOException $e) {
+            error_log("Error obteniendo todos los registros: " . $e->getMessage());
+            return [];
+        }
+    }
+
+    /**
+     * Eliminar registro
+     * @param int $id ID del registro
+     * @return array Resultado de la operación
+     */
+    public function delete($id) {
+        try {
+            $stmt = $this->db->prepare("DELETE FROM {$this->table} WHERE id = ?");
+            $result = $stmt->execute([$id]);
+
+            return [
+                'success' => $result,
+                'message' => $result ? 'Registro eliminado exitosamente' : 'Error al eliminar registro'
+            ];
+        } catch (PDOException $e) {
+            error_log("Error eliminando registro: " . $e->getMessage());
+            return [
+                'success' => false,
+                'message' => 'Error en el servidor'
+            ];
+        }
+    }
+
+    /**
+     * Contar registros de un usuario
+     * @param int $userId ID del usuario
+     * @return int
+     */
+    public function count($userId = null) {
+        try {
+            $sql = "SELECT COUNT(*) as total FROM {$this->table}";
+            $params = [];
+
+            if ($userId) {
+                $sql .= " WHERE user_id = ?";
+                $params[] = $userId;
+            }
+
+            $stmt = $this->db->prepare($sql);
+            $stmt->execute($params);
+            $result = $stmt->fetch();
+            return (int)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error contando registros: " . $e->getMessage());
+            return 0;
+        }
+    }
+}
