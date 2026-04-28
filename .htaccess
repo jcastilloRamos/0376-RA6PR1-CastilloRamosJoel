@@ -1,0 +1,50 @@
+# YONE Time Tracker - Apache Configuration
+# ALUMNO: Joel Castillo Ramos
+# ENTORNO: Ubuntu LAMP
+
+# Activar mod_rewrite
+RewriteEngine On
+
+# Establecer directorio base
+RewriteBase /0376-RA6PR1-CastilloRamosJoel/
+
+# Redirigir todo el tráfico a index.php (excepto archivos/directorios existentes)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
+
+# Permitir acceso a archivos PHP
+<FilesMatch \.php$>
+    SetHandler application/x-httpd-php
+</FilesMatch>
+
+# Deshabilitar listado de directorios
+Options -Indexes
+
+# Páginas de error personalizadas (opcional)
+ErrorDocument 404 /0376-RA6PR1-CastilloRamosJoel/index.php
+ErrorDocument 403 /0376-RA6PR1-CastilloRamosJoel/index.php
+
+# Cabeceras de seguridad
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+# Protección para archivos sensibles
+<FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Cache para assets estáticos
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpg "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/gif "access plus 1 month"
+</IfModule>

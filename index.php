@@ -11,7 +11,7 @@ session_start();
 // Verificar si el usuario está autenticado
 if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
     // Redirigir al dashboard
-    header("Location: views/dashboard.php");
+    header("Location: /0376-RA6PR1-CastilloRamosJoel/views/dashboard.php");
     exit();
 }
 
@@ -73,10 +73,10 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
                 <?php endif; ?>
                 
                 <div class="btn-group-custom">
-                    <a href="controllers/auth.php?action=login" class="btn btn-primary btn-lg">
+                    <a href="/0376-RA6PR1-CastilloRamosJoel/controllers/auth.php?action=login" class="btn btn-primary btn-lg">
                         Iniciar Sesión
                     </a>
-                    <a href="controllers/auth.php?action=register" class="btn btn-secondary btn-lg">
+                    <a href="/0376-RA6PR1-CastilloRamosJoel/controllers/auth.php?action=register" class="btn btn-secondary btn-lg">
                         Registrarse
                     </a>
                 </div>

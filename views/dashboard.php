@@ -24,7 +24,7 @@ $role = htmlspecialchars($currentUser['role']);
     <!-- Bootstrap CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- YONE Custom CSS -->
-    <link rel="stylesheet" href="../assets/css/yone-style.css">
+    <link rel="stylesheet" href="/0376-RA6PR1-CastilloRamosJoel/assets/css/yone-style.css">
 </head>
 <body>
     <!-- Navigation -->
@@ -41,7 +41,7 @@ $role = htmlspecialchars($currentUser['role']);
                 <?php echo ucfirst($role); ?>
             </span>
             <span><?php echo $username; ?></span>
-            <a href="../logout.php" class="btn btn-sm btn-secondary">Cerrar Sesión</a>
+            <a href="/0376-RA6PR1-CastilloRamosJoel/logout.php" class="btn btn-sm btn-secondary">Cerrar Sesión</a>
         </div>
     </nav>
 

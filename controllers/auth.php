@@ -156,6 +156,10 @@ function handleLogout($userModel) {
  * Redireccionar a una URL
  */
 function redirect($url) {
+    // Convertir URLs relativas a absolutas para Apache Ubuntu
+    if (strpos($url, '/') !== 0 && strpos($url, 'http') !== 0) {
+        $url = '/0376-RA6PR1-CastilloRamosJoel/' . $url;
+    }
     header("Location: " . $url);
     exit();
 }
