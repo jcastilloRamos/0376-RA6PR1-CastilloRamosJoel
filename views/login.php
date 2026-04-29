@@ -47,7 +47,7 @@
                         </div>
                     <?php endif; ?>
 
-                    <form action="/0376-RA6PR1-CastilloRamosJoel/controllers/auth.php?action=login" method="POST">
+                    <form action="../controllers/auth.php?action=login" method="POST">
                         <div class="form-group">
                             <label for="username">Nombre de Usuario</label>
                             <input 
@@ -84,7 +84,7 @@
                 <div class="card-footer text-center" style="background: transparent; border-top: 1px solid #333; padding: 15px;">
                     <p class="mb-0">
                         ¿No tienes cuenta? 
-                        <a href="/0376-RA6PR1-CastilloRamosJoel/controllers/auth.php?action=register">Regístrate aquí</a>
+                         <a href="../controllers/auth.php?action=register">Regístrate aquí</a>
                     </p>
                 </div>
             </div>

@@ -1,5 +1,7 @@
 <?php
-session_start();
+if (session_status() == PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/../config/db.php';
 
 /**
@@ -403,6 +405,61 @@ class TimeRecord {
         } catch (PDOException $e) {
             error_log("Error calculando horas de la semana: " . $e->getMessage());
             return 0;
+        }
+    }
+
+    /**
+     * Obtener total de horas del mes
+     * @param int $userId ID del usuario
+     * @return float
+     */
+    public function getMonthTotalHours($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(hours), 0) as total 
+                 FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND MONTH(entry_time) = MONTH(NOW())
+                 AND YEAR(entry_time) = YEAR(NOW())
+                 AND exit_time IS NOT NULL"
+            );
+            $stmt->execute([$userId]);
+            $result = $stmt->fetch();
+            return (float)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error calculando horas del mes: " . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Obtener horas por día de la semana actual
+     * @param int $userId ID del usuario
+     * @return array
+     */
+    public function getWeekDaysHours($userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT DAYNAME(entry_time) as day, COALESCE(SUM(hours), 0) as hours 
+                 FROM {$this->table} 
+                 WHERE user_id = ? 
+                 AND YEARWEEK(entry_time) = YEARWEEK(NOW())
+                 AND exit_time IS NOT NULL
+                 GROUP BY DAYNAME(entry_time), DAYOFWEEK(entry_time)
+                 ORDER BY DAYOFWEEK(entry_time)"
+            );
+            $stmt->execute([$userId]);
+            $results = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+            
+            $days = ['Monday' => 0, 'Tuesday' => 0, 'Wednesday' => 0, 'Thursday' => 0, 'Friday' => 0, 'Saturday' => 0, 'Sunday' => 0];
+            foreach($results as $day => $hours) {
+                $days[$day] = (float)$hours;
+            }
+            
+            return array_values($days);
+        } catch (PDOException $e) {
+            error_log("Error calculando horas por día: " . $e->getMessage());
+            return [0,0,0,0,0,0,0];
         }
     }
 }

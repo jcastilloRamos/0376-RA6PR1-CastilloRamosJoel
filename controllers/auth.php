@@ -27,7 +27,7 @@ switch ($action) {
         break;
     
     default:
-        redirect('views/login.php');
+        redirect('../views/login.php');
 }
 
 /**
@@ -36,7 +36,7 @@ switch ($action) {
 function handleLogin($userModel) {
     // Si ya está logueado, redirigir al dashboard
     if ($userModel->isLoggedIn()) {
-        redirect('views/dashboard.php');
+        redirect('../views/dashboard.php');
         return;
     }
 
@@ -72,7 +72,7 @@ function handleLogin($userModel) {
     if ($result['success']) {
         // Redirigir según rol
         $_SESSION['success_message'] = $result['message'];
-        redirect('views/dashboard.php');
+        redirect('../views/dashboard.php');
     } else {
         $error = $result['message'];
         include __DIR__ . '/../views/login.php';
@@ -85,7 +85,7 @@ function handleLogin($userModel) {
 function handleRegister($userModel) {
     // Si ya está logueado, redirigir al dashboard
     if ($userModel->isLoggedIn()) {
-        redirect('views/dashboard.php');
+        redirect('../views/dashboard.php');
         return;
     }
 
@@ -156,10 +156,6 @@ function handleLogout($userModel) {
  * Redireccionar a una URL
  */
 function redirect($url) {
-    // Convertir URLs relativas a absolutas para Apache Ubuntu
-    if (strpos($url, '/') !== 0 && strpos($url, 'http') !== 0) {
-        $url = '/0376-RA6PR1-CastilloRamosJoel/' . $url;
-    }
     header("Location: " . $url);
     exit();
 }
@@ -180,6 +176,6 @@ function requireAuth($userModel) {
  */
 function requireAdmin($userModel) {
     if (!$userModel->isAdmin()) {
-        redirect('views/dashboard.php');
+        redirect('../views/dashboard.php');
     }
 }
