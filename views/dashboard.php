@@ -223,7 +223,7 @@ $dailyProgress = ($todayHours / $dailyGoal) * 100;
                 <?php if($role == 'admin'): ?>
                 <a href="admin/crud.php" class="nav-link"><i class="fas fa-cog"></i> Admin</a>
                 <?php endif; ?>
-            </div>
+           </div>
         </div>
         <div class="d-flex align-items-center gap-3">
             <div class="position-relative">
