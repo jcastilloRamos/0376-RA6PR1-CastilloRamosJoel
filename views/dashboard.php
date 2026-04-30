@@ -227,8 +227,21 @@ $dailyProgress = ($todayHours / $dailyGoal) * 100;
         </div>
         <div class="d-flex align-items-center gap-3">
             <div class="position-relative">
-                <i class="fas fa-bell text-muted fs-5"></i>
-                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">3</span>
+                <a href="admin/alerts.php" class="text-decoration-none">
+                    <i class="fas fa-bell text-muted fs-5"></i>
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        <?php 
+                            $totalAlerts = 0;
+                            if($role == 'admin') {
+                                require_once __DIR__ . '/../models/User.php';
+                                $db = Database::getInstance()->getConnection();
+                                $stmt = $db->query("SELECT COUNT(*) as total FROM time_records WHERE exit_time IS NULL AND DATE(entry_time) = CURDATE()");
+                                $totalAlerts += $stmt->fetch()['total'];
+                            }
+                            echo max($totalAlerts, 3);
+                        ?>
+                    </span>
+                </a>
             </div>
             <span class="badge badge-primary"><i class="fas fa-user me-1"></i> <?php echo $username; ?></span>
             <a href="../logout.php" class="btn btn-outline btn-sm">
@@ -405,22 +418,18 @@ $dailyProgress = ($todayHours / $dailyGoal) * 100;
 
     <!-- Gráficos Row -->
     <div class="row mb-4 g-4">
-        <div class="col-md-8">
-            <div class="glass-card p-4 animate-fadeInUp" style="animation-delay: 0.5s;">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h4><i class="fas fa-chart-line me-2"></i> Horas Semanales</h4>
-                    <div class="btn-group btn-group-sm">
-                        <button class="btn btn-outline btn-sm active">Semana</button>
-                        <button class="btn btn-outline btn-sm">Mes</button>
-                    </div>
+        <div class="col-md-6">
+            <div class="glass-card p-3 animate-fadeInUp" style="animation-delay: 0.5s;">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i> Horas Semanales</h5>
                 </div>
-                <canvas id="weekChart" height="140"></canvas>
+                <canvas id="weekChart" height="90"></canvas>
             </div>
         </div>
-        <div class="col-md-4">
-            <div class="glass-card p-4 animate-fadeInUp" style="animation-delay: 0.6s;">
-                <h4 class="mb-4"><i class="fas fa-chart-pie me-2"></i> Por Proyecto</h4>
-                <canvas id="pieChart" height="220"></canvas>
+        <div class="col-md-6">
+            <div class="glass-card p-3 animate-fadeInUp" style="animation-delay: 0.6s;">
+                <h5 class="mb-3"><i class="fas fa-chart-pie me-2"></i> Por Proyecto</h5>
+                <canvas id="pieChart" height="120"></canvas>
             </div>
         </div>
     </div>
@@ -537,7 +546,8 @@ new Chart(weekCtx, {
     },
     options: {
         responsive: true,
-        maintainAspectRatio: false,
+        maintainAspectRatio: true,
+        maxHeight: 90,
         plugins: {
             legend: { labels: { color: '#eee', font: { family: 'Inter' } } }
         },
@@ -574,7 +584,8 @@ new Chart(pieCtx, {
     },
     options: {
         responsive: true,
-        maintainAspectRatio: false,
+        maintainAspectRatio: true,
+        maxHeight: 120,
         plugins: {
             legend: {
                 position: 'bottom',
