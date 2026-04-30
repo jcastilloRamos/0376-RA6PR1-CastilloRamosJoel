@@ -28,7 +28,7 @@ $users = $userModel->getAllUsers();
 $projects = $projectModel->getAll();
 
 // Acción actual (para mostrar la vista correcta)
-$currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
+$currentView = isset($_GET['view']) ? $_GET['view'] : 'employees';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -71,15 +71,15 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
         .nav-tabs .nav-link {
             border: none;
             padding: 12px 24px;
-            color: #aaa;
+            color: var(--text-secondary);
             background: transparent;
             border-radius: 8px 8px 0 0;
         }
         
         .nav-tabs .nav-link.active {
             background: var(--card-bg);
-            color: #fff;
-            border-bottom: 2px solid #ff1744;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--primary);
         }
         
         .nav-tabs {
@@ -115,7 +115,9 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
                 <a href="../dashboard.php" class="nav-link"><i class="fas fa-home"></i> Dashboard</a>
                 <a href="../clock.php" class="nav-link"><i class="fas fa-stopwatch"></i> Control</a>
                 <a href="../reports.php" class="nav-link"><i class="fas fa-chart-bar"></i> Reportes</a>
-                <a href="crud.php" class="nav-link active"><i class="fas fa-cog"></i> Admin</a>
+                <a href="crud.php" class="nav-link"><i class="fas fa-cog"></i> Admin</a>
+                <a href="validations.php" class="nav-link"><i class="fas fa-check-double"></i> Validaciones</a>
+                <a href="alerts.php" class="nav-link"><i class="fas fa-bell"></i> Alertas</a>
            </div>
         </div>
         <div class="d-flex align-items-center gap-3">
@@ -171,10 +173,10 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
     <!-- Pestañas de navegación -->
     <ul class="nav nav-tabs mb-4" id="adminTabs" role="tablist">
         <li class="nav-item" role="presentation">
-            <button class="nav-link <?php echo $currentView === 'users' ? 'active' : ''; ?>" 
-                    onclick="window.location.href='crud.php?view=users'" 
+            <button class="nav-link <?php echo $currentView === 'employees' ? 'active' : ''; ?>" 
+                    onclick="window.location.href='crud.php?view=employees'" 
                     type="button">
-                <i class="fas fa-users me-2"></i> Usuarios
+                <i class="fas fa-users me-2"></i> Empleados
             </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -191,58 +193,140 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
         </li>
     </ul>
 
-    <!-- Panel de Usuarios -->
-    <?php if ($currentView === 'users'): ?>
+    <!-- Panel de Empleados -->
+    <?php if ($currentView === 'employees'): ?>
         <div class="glass-card p-4 animate-fadeInUp">
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <h4><i class="fas fa-users me-2"></i> Gestión de Usuarios</h4>
-                <button class="btn btn-primary btn-lg px-4 btn-glow" data-bs-toggle="modal" data-bs-target="#addUserModal">
-                    <i class="fas fa-plus me-2"></i> Nuevo Usuario
-                </button>
+                <h4><i class="fas fa-users me-2"></i> Gestión de Empleados</h4>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline btn-lg px-4" onclick="exportEmployeesCSV()">
+                        <i class="fas fa-download me-2"></i> Exportar CSV
+                    </button>
+                    <button class="btn btn-primary btn-lg px-4 btn-glow" data-bs-toggle="modal" data-bs-target="#addUserModal">
+                        <i class="fas fa-plus me-2"></i> Nuevo Empleado
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Barra de búsqueda y filtros -->
+            <div class="row mb-4 g-3">
+                <div class="col-md-4">
+                    <input type="text" class="form-control" placeholder="Buscar empleado por nombre...">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-control">
+                        <option value="">Todos los departamentos</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-control">
+                        <option value="">Todos los estados</option>
+                        <option value="active">Activo</option>
+                        <option value="on_break">En descanso</option>
+                        <option value="off">Desconectado</option>
+                        <option value="on_leave">De baja</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select class="form-control">
+                        <option value="">Todos los niveles</option>
+                        <option value="0">0% - Ok</option>
+                        <option value="15">1-15% - Advertencia</option>
+                        <option value="100">>15% - Crítico</option>
+                    </select>
+                </div>
             </div>
             
             <div class="table-responsive">
                 <table class="table table-dark table-hover">
                     <thead>
                         <tr>
-                            <th>ID</th>
-                            <th>Usuario</th>
-                            <th>Rol</th>
-                            <th>Fecha de Registro</th>
+                            <th>Empleado</th>
+                            <th>Departamento</th>
+                            <th>Puesto</th>
+                            <th class="text-center">Horas Mes / Esperado</th>
+                            <th class="text-center">% Incumplimiento</th>
+                            <th class="text-center">Estado</th>
+                            <th class="text-center">Incidencias</th>
                             <th class="text-center">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (!empty($users)): ?>
                             <?php foreach ($users as $user): ?>
+                            <?php
+                                // Datos simulados para demostración
+                                $monthHours = rand(100, 176);
+                                $expectedHours = 160;
+                                $compliancePercent = $monthHours < $expectedHours ? round((($expectedHours - $monthHours) / $expectedHours) * 100, 1) : 0;
+                                
+                                if ($compliancePercent == 0) {
+                                    $complianceColor = 'success';
+                                } elseif ($compliancePercent <= 15) {
+                                    $complianceColor = 'warning';
+                                } else {
+                                    $complianceColor = 'danger';
+                                }
+                                
+                                $statuses = ['active', 'on_break', 'off'];
+                                $currentStatus = $statuses[array_rand($statuses)];
+                                $statusLabels = [
+                                    'active' => ['text' => 'Activo', 'color' => 'success'],
+                                    'on_break' => ['text' => 'En descanso', 'color' => 'warning'],
+                                    'off' => ['text' => 'Desconectado', 'color' => 'secondary'],
+                                    'on_leave' => ['text' => 'De baja', 'color' => 'info']
+                                ];
+                                
+                                $incidentsCount = rand(0, 5);
+                            ?>
                                 <tr>
-                                    <td><?php echo htmlspecialchars($user['id']); ?></td>
-                                    <td><strong><?php echo htmlspecialchars($user['username']); ?></strong></td>
                                     <td>
-                                        <span class="badge bg-<?php echo $user['role'] == 'admin' ? 'danger' : 'info'; ?>">
-                                            <i class="fas fa-<?php echo $user['role'] == 'admin' ? 'shield-alt' : 'user'; ?> me-1"></i>
-                                            <?php echo ucfirst(htmlspecialchars($user['role'])); ?>
+                                        <div class="d-flex align-items-center gap-3">
+                                            <div class="avatar-circle" style="background: <?php echo htmlspecialchars($user['avatar_color'] ?? '#ff1744'); ?>; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700;">
+                                                <?php echo strtoupper(substr(htmlspecialchars($user['username']), 0, 2)); ?>
+                                            </div>
+                                            <div>
+                                                <strong><?php echo htmlspecialchars($user['first_name'] ?? $user['username']); ?> <?php echo htmlspecialchars($user['last_name'] ?? ''); ?></strong>
+                                                <br><small class="text-muted">@<?php echo htmlspecialchars($user['username']); ?></small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><?php echo htmlspecialchars($user['department'] ?? 'Sin asignar'); ?></td>
+                                    <td><?php echo htmlspecialchars($user['position'] ?? 'Sin asignar'); ?></td>
+                                    <td class="text-center"><?php echo $monthHours; ?> / <?php echo $expectedHours; ?>h</td>
+                                    <td class="text-center">
+                                        <span class="badge badge-<?php echo $complianceColor; ?>">
+                                            <?php echo $compliancePercent; ?>%
                                         </span>
                                     </td>
-                                    <td><?php echo date('d/m/Y H:i', strtotime($user['created_at'])); ?></td>
                                     <td class="text-center">
-                                        <button class="btn btn-sm btn-outline btn-glow me-2" 
-                                                onclick="editUser(<?php echo $user['id']; ?>, '<?php echo htmlspecialchars($user['username']); ?>', '<?php echo htmlspecialchars($user['role']); ?>')">
-                                            <i class="fas fa-edit me-1"></i> Editar
+                                        <span class="badge bg-<?php echo $statusLabels[$currentStatus]['color']; ?>">
+                                            <?php echo $statusLabels[$currentStatus]['text']; ?>
+                                        </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <?php if ($incidentsCount > 0): ?>
+                                        <span class="badge bg-danger"><?php echo $incidentsCount; ?></span>
+                                        <?php else: ?>
+                                        <span class="text-muted">-</span>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="text-center">
+                                        <button class="btn btn-sm btn-outline btn-glow me-1" onclick="showEmployeeDetail(<?php echo $user['id']; ?>)">
+                                            <i class="fas fa-eye"></i> Ver detalle
                                         </button>
-                                        <button class="btn btn-sm btn-danger" 
-                                                onclick="confirmDelete('user', <?php echo $user['id']; ?>, '<?php echo htmlspecialchars($user['username']); ?>')"
-                                                <?php echo ($user['id'] == $_SESSION['user_id']) ? 'disabled' : ''; ?>>
-                                            <i class="fas fa-trash me-1"></i> Eliminar
+                                        <button class="btn btn-sm btn-outline btn-glow me-1" 
+                                                onclick="editUser(<?php echo $user['id']; ?>, '<?php echo htmlspecialchars($user['username']); ?>', '<?php echo htmlspecialchars($user['role']); ?>')">
+                                            <i class="fas fa-edit"></i>
                                         </button>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-5">
+                                <td colspan="8" class="text-center text-muted py-5">
                                     <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
-                                    <p class="mb-0">No hay usuarios registrados</p>
+                                    <p class="mb-0">No hay empleados registrados</p>
                                 </td>
                             </tr>
                         <?php endif; ?>
@@ -300,54 +384,83 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
                 </button>
             </div>
             
-            <div class="table-responsive">
-                <table class="table table-dark table-hover">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Nombre</th>
-                            <th class="text-center">Horas Esperadas</th>
-                            <th class="text-center">Horas Registradas</th>
-                            <th>Fecha de Creación</th>
-                            <th class="text-center">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (!empty($projects)): ?>
-                            <?php foreach ($projects as $project): ?>
-                                <?php
-                                $hoursSpent = $projectModel->getTotalHours($project['id']);
-                                ?>
-                                <tr>
-                                    <td><?php echo htmlspecialchars($project['id']); ?></td>
-                                    <td><strong><?php echo htmlspecialchars($project['name']); ?></strong></td>
-                                    <td class="text-center"><?php echo htmlspecialchars($project['expected_hours']); ?>h</td>
-                                    <td class="text-center <?php echo $hoursSpent > $project['expected_hours'] ? 'text-danger' : ''; ?>">
-                                        <strong><?php echo number_format($hoursSpent, 2); ?>h</strong>
-                                    </td>
-                                    <td><?php echo date('d/m/Y', strtotime($project['created_at'])); ?></td>
-                                    <td class="text-center">
-                                        <button class="btn btn-sm btn-outline btn-glow me-2" 
+            <div class="row g-4">
+                <?php if (!empty($projects)): ?>
+                    <?php foreach ($projects as $project): ?>
+                        <?php
+                        $hoursSpent = $projectModel->getTotalHours($project['id']);
+                        $progress = $project['expected_hours'] > 0 ? min(($hoursSpent / $project['expected_hours']) * 100, 100) : 0;
+                        $progress = round($progress, 1);
+                        
+                        // Alertas por presupuesto
+                        $cardClass = '';
+                        $progressColor = 'primary';
+                        if ($progress >= 100) {
+                            $cardClass = 'border-danger';
+                            $progressColor = 'danger';
+                        } elseif ($progress >= 90) {
+                            $cardClass = 'border-warning';
+                            $progressColor = 'warning';
+                        }
+                        
+                        // Simular miembros del equipo
+                        $teamMembers = rand(1, 6);
+                        ?>
+                        <div class="col-md-6">
+                            <div class="glass-card p-4 <?php echo $cardClass; ?>" style="border-width: 2px;">
+                                <div class="d-flex justify-content-between align-items-start mb-3">
+                                    <div>
+                                        <h5 class="mb-1"><?php echo htmlspecialchars($project['name']); ?></h5>
+                                        <small class="text-muted">Creado: <?php echo date('d/m/Y', strtotime($project['created_at'])); ?></small>
+                                    </div>
+                                    <span class="badge bg-<?php echo $progressColor; ?>">
+                                        <?php echo $progress; ?>%
+                                    </span>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between mb-1 small">
+                                        <span>Horas consumidas</span>
+                                        <span class="fw-bold"><?php echo number_format($hoursSpent, 1); ?> / <?php echo htmlspecialchars($project['expected_hours']); ?>h</span>
+                                    </div>
+                                    <div class="progress" style="height: 8px;">
+                                        <div class="progress-bar bg-<?php echo $progressColor; ?>" style="width: <?php echo $progress; ?>%;"></div>
+                                    </div>
+                                </div>
+                                
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="d-flex">
+                                        <?php for($i=0; $i < min($teamMembers, 4); $i++): ?>
+                                        <div class="avatar-small" style="background: hsl(<?php echo rand(0, 360); ?>, 70%, 50%); width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--card-bg); margin-left: <?php echo $i > 0 ? '-8px' : '0'; ?>; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;">
+                                            <?php echo chr(65 + $i); ?>
+                                        </div>
+                                        <?php endfor; ?>
+                                        <?php if($teamMembers > 4): ?>
+                                        <div class="avatar-small" style="background: var(--dark-600); width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--card-bg); margin-left: -8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;">
+                                            +<?php echo $teamMembers -4; ?>
+                                        </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    
+                                    <div class="d-flex gap-2">
+                                        <button class="btn btn-sm btn-outline btn-glow" onclick="showProjectDetail(<?php echo $project['id']; ?>)">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline btn-glow" 
                                                 onclick="editProject(<?php echo $project['id']; ?>, '<?php echo htmlspecialchars($project['name']); ?>', <?php echo $project['expected_hours']; ?>)">
-                                            <i class="fas fa-edit me-1"></i> Editar
+                                            <i class="fas fa-edit"></i>
                                         </button>
-                                        <button class="btn btn-sm btn-danger" 
-                                                onclick="confirmDelete('project', <?php echo $project['id']; ?>, '<?php echo htmlspecialchars($project['name']); ?>')">
-                                            <i class="fas fa-trash me-1"></i> Eliminar
-                                        </button>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td colspan="6" class="text-center text-muted py-5">
-                                    <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
-                                    <p class="mb-0">No hay proyectos registrados</p>
-                                </td>
-                            </tr>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="col-12 text-center text-muted py-5">
+                        <i class="fas fa-inbox fa-3x mb-3 opacity-50"></i>
+                        <p class="mb-0">No hay proyectos registrados</p>
+                    </div>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -411,6 +524,22 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+// Función para ver detalle de empleado
+function showEmployeeDetail(id) {
+    fetch('../../controllers/get_employee_detail.php?id=' + id)
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                alert('✅ Endpoint funcionando correctamente | Empleado: ' + data.employee.username + ' | Horas mes: ' + data.month_hours + 'h | Proyectos: ' + data.projects.length + ' | Incidencias: ' + data.incidents.length);
+            } else {
+                alert('❌ Error: ' + data.error);
+            }
+        })
+        .catch(err => {
+            alert('❌ Error de conexión: ' + err.message);
+        });
+}
+
     // Función para editar usuario
     function editUser(id, username, role) {
         document.getElementById('editUserId').value = id;
@@ -451,6 +580,27 @@ $currentView = isset($_GET['view']) ? $_GET['view'] : 'users';
         existingInput.value = id;
         
         new bootstrap.Modal(document.getElementById('deleteModal')).show();
+    }
+
+    // Función para ver detalle de proyecto
+    function showProjectDetail(id) {
+        fetch('../../controllers/get_project_detail.php?id=' + id)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('✅ Endpoint funcionando correctamente | Proyecto: ' + data.project.name + ' | Horas: ' + data.hours_spent + '/' + data.project.expected_hours + 'h | Equipo: ' + data.team.length + ' miembros');
+                } else {
+                    alert('❌ Error: ' + data.error);
+                }
+            })
+            .catch(err => {
+                alert('❌ Error de conexión: ' + err.message);
+            });
+    }
+
+    // Función exportar CSV empleados
+    function exportEmployeesCSV() {
+        window.open('../../controllers/admin.php?action=export-employees', '_blank');
     }
 
     // Crear partículas

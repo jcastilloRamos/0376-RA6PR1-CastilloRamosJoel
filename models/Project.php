@@ -185,4 +185,26 @@ class Project {
             return 0;
         }
     }
+
+    /**
+     * Obtener horas de un usuario en un proyecto
+     * @param int $projectId ID del proyecto
+     * @param int $userId ID del usuario
+     * @return float
+     */
+    public function getUserHours($projectId, $userId) {
+        try {
+            $stmt = $this->db->prepare(
+                "SELECT COALESCE(SUM(hours), 0) as total 
+                 FROM time_records 
+                 WHERE project_id = ? AND user_id = ? AND exit_time IS NOT NULL"
+            );
+            $stmt->execute([$projectId, $userId]);
+            $result = $stmt->fetch();
+            return (float)$result['total'];
+        } catch (PDOException $e) {
+            error_log("Error calculando horas de usuario en proyecto: " . $e->getMessage());
+            return 0;
+        }
+    }
 }

@@ -81,7 +81,7 @@
                         </div>
                     </form>
                 </div>
-                <div class="card-footer text-center" style="background: transparent; border-top: 1px solid #333; padding: 15px;">
+                <div class="card-footer text-center" style="background: transparent; border-top: 1px solid var(--glass-border); padding: 15px;">
                     <p class="mb-0">
                         ¿No tienes cuenta? 
                          <a href="../controllers/auth.php?action=register">Regístrate aquí</a>

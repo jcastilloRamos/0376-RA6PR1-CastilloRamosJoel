@@ -462,4 +462,26 @@ class TimeRecord {
             return [0,0,0,0,0,0,0];
         }
     }
+
+    /**
+     * Obtener registros pendientes de validación
+     * @return array
+     */
+    public function getPendingValidation() {
+        try {
+            $stmt = $this->db->prepare("
+                SELECT tr.*, u.username, p.name as project_name
+                FROM {$this->table} tr
+                JOIN users u ON tr.user_id = u.id
+                LEFT JOIN projects p ON tr.project_id = p.id
+                WHERE tr.validation_status = 'pending' OR tr.validation_status IS NULL
+                ORDER BY tr.entry_time DESC
+            ");
+            $stmt->execute();
+            return $stmt->fetchAll();
+        } catch (PDOException $e) {
+            error_log("Error obteniendo registros pendientes: " . $e->getMessage());
+            return [];
+        }
+    }
 }

@@ -57,6 +57,10 @@ switch ($action) {
     case 'stats':
         handleStats($userModel, $timeRecordModel, $projectModel);
         break;
+        
+    case 'export-employees':
+        handleExportEmployees($userModel, $timeRecordModel);
+        break;
     
     default:
         header("Location: ../views/admin/crud.php");
@@ -104,7 +108,14 @@ function handleUserSave($userModel) {
         $data = [
             'username' => $username,
             'password' => $password,
-            'role' => $role
+            'role' => $role,
+            'department' => $_POST['department'] ?? null,
+            'position' => $_POST['position'] ?? null,
+            'phone' => $_POST['phone'] ?? null,
+            'emergency_contact' => $_POST['emergency_contact'] ?? null,
+            'address' => $_POST['address'] ?? null,
+            'bio' => $_POST['bio'] ?? null,
+            'status' => $_POST['status'] ?? 'active'
         ];
 
         $result = $userModel->update($userId, $data);
@@ -259,5 +270,46 @@ function handleStats($userModel, $timeRecordModel, $projectModel) {
     ];
     
     echo json_encode($stats);
+    exit();
+}
+
+/**
+ * Exportar listado de empleados a CSV
+ */
+function handleExportEmployees($userModel, $timeRecordModel) {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="empleados_' . date('Y-m-d') . '.csv"');
+
+    $output = fopen('php://output', 'w');
+    fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF)); // UTF-8 BOM para Excel
+
+    // Cabeceras CSV
+    fputcsv($output, [
+        'ID', 'Nombre de Usuario', 'Nombre', 'Apellidos', 
+        'Departamento', 'Puesto', 'Teléfono', 'Estado', 
+        'Horas Este Mes', 'Horas Esperadas', 'Incidencias'
+    ]);
+
+    $users = $userModel->getAllUsers();
+    
+    foreach ($users as $user) {
+        $monthHours = $timeRecordModel->getMonthTotalHours($user['id']);
+        
+        fputcsv($output, [
+            $user['id'],
+            $user['username'],
+            $user['first_name'] ?? '',
+            $user['last_name'] ?? '',
+            $user['department'] ?? '',
+            $user['position'] ?? '',
+            $user['phone'] ?? '',
+            $user['status'] ?? 'active',
+            $monthHours,
+            '160',
+            '0'
+        ]);
+    }
+
+    fclose($output);
     exit();
 }

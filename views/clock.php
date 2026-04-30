@@ -83,6 +83,7 @@ $monthHours = $monthHours ?? $timeRecordModel->getMonthTotalHours($userId);
             height: 200%;
             background: radial-gradient(circle, rgba(255, 23, 68, 0.1) 0%, transparent 70%);
             animation: rotate-glow 15s linear infinite;
+            pointer-events: none;
         }
         
         @keyframes rotate-glow {
@@ -255,33 +256,48 @@ $monthHours = $monthHours ?? $timeRecordModel->getMonthTotalHours($userId);
                         <?php endif; ?>
                     </div>
                     
-                    <form action="../controllers/time.php?action=clock-out" method="POST" class="d-inline">
-                        <button type="submit" class="btn btn-danger btn-lg px-5 py-4 btn-glow fs-4 float-animation">
-                            <i class="fas fa-stop me-3"></i> FINALIZAR JORNADA
-                        </button>
-                    </form>
+                    <div class="mb-4">
+                        <form action="../controllers/time.php?action=pause" method="POST" class="d-inline me-3">
+                            <button type="button" onclick="pauseSession()" class="btn btn-warning btn-lg px-4 py-4 btn-glow fs-5 float-animation">
+                                <i class="fas fa-pause me-2"></i> PAUSAR JORNADA
+                            </button>
+                        </form>
+                        
+                        <form action="../controllers/time.php?action=clock-out" method="POST" class="d-inline">
+                            <button type="submit" class="btn btn-danger btn-lg px-5 py-4 btn-glow fs-4 float-animation">
+                                <i class="fas fa-stop me-3"></i> FINALIZAR JORNADA
+                            </button>
+                        </form>
+                    </div>
                 <?php else: ?>
                     <form action="../controllers/time.php?action=clock-in" method="POST">
-                        <div class="form-group mb-4 text-start">
+                        <div class="form-group mb-3 text-start">
                             <label class="fw-semibold mb-2 d-block"><i class="fas fa-folder me-2 text-warning"></i> Selecciona Proyecto:</label>
-                            <div class="position-relative">
-                                <select name="project_id" id="project_id" class="form-control form-control-lg" required style="padding-right: 45px;">
-                                    <option value="" disabled selected>-- Seleccionar Proyecto --</option>
-                                    <?php foreach ($projects as $project): ?>
-                                        <option value="<?php echo $project['id']; ?>">
-                                            📁 <?php echo htmlspecialchars($project['name']); ?>
-                                            (<?php echo $project['expected_hours']; ?>h esperadas)
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <div class="position-absolute end-0 top-50 translate-middle-y me-3">
-                                    <i class="fas fa-chevron-down text-muted"></i>
-                                </div>
-                            </div>
-                            <div class="form-text text-muted mt-2">
-                                <i class="fas fa-info-circle me-1"></i> Debes seleccionar un proyecto para comenzar tu jornada
-                            </div>
+                            <select name="project_id" id="project_id" class="form-control form-control-lg" required>
+                                <option value="" disabled selected>-- Seleccionar Proyecto --</option>
+                                <?php foreach ($projects as $project): ?>
+                                    <option value="<?php echo $project['id']; ?>">
+                                        📁 <?php echo htmlspecialchars($project['name']); ?>
+                                        (<?php echo $project['expected_hours']; ?>h esperadas)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
+                        
+                        <div class="form-group mb-3 text-start">
+                            <label class="fw-semibold mb-2 d-block"><i class="fas fa-building me-2 text-info"></i> Modo de Trabajo:</label>
+                            <select name="work_mode" id="work_mode" class="form-control form-control-lg" required>
+                                <option value="onsite">🏢 Presencial</option>
+                                <option value="remote">🏠 Remoto</option>
+                                <option value="hybrid">🔀 Híbrido</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group mb-4 text-start">
+                            <label class="fw-semibold mb-2 d-block"><i class="fas fa-bullseye me-2 text-success"></i> Objetivo de hoy:</label>
+                            <textarea name="session_objective" id="session_objective" class="form-control form-control-lg" rows="2" placeholder="¿Qué planeas trabajar hoy?"></textarea>
+                        </div>
+                        
                         <button type="submit" class="btn btn-primary btn-lg px-5 py-4 btn-glow fs-4 float-animation">
                             <i class="fas fa-play me-3"></i> COMENZAR JORNADA
                         </button>
@@ -389,10 +405,14 @@ updateTime();
 // Cronómetro de jornada activa - AUTOMÁTICO
 <?php if ($activeRecord): ?>
 const entryTime = new Date('<?php echo $activeRecord['entry_time']; ?>').getTime();
+let timerInterval = null;
+let isPaused = false;
+let totalPausedSeconds = 0;
+let pauseStartTime = null;
 
 function updateElapsedTime() {
     const now = new Date().getTime();
-    const diff = now - entryTime;
+    const diff = now - entryTime - (totalPausedSeconds * 1000);
     
     const hours = Math.floor(diff / 3600000);
     const minutes = Math.floor((diff % 3600000) / 60000);
@@ -404,8 +424,48 @@ function updateElapsedTime() {
         String(seconds).padStart(2, '0');
 }
 
+// Funciones Pausa / Reanudar
+function pauseSession() {
+    if (isPaused || timerInterval === null) return;
+    
+    clearInterval(timerInterval);
+    timerInterval = null;
+    isPaused = true;
+    pauseStartTime = Date.now();
+    
+    // Actualizar UI
+    const pauseBtn = document.querySelector('form[action="../controllers/time.php?action=pause"] button');
+    if (pauseBtn) {
+        pauseBtn.innerHTML = '<i class="fas fa-play me-2"></i> REANUDAR';
+        pauseBtn.classList.remove('btn-warning');
+        pauseBtn.classList.add('btn-success');
+        pauseBtn.form.action = '../controllers/time.php?action=resume';
+    }
+}
+
+function resumeSession() {
+    if (!isPaused) return;
+    
+    isPaused = false;
+    if (pauseStartTime) {
+        totalPausedSeconds += Math.floor((Date.now() - pauseStartTime) / 1000);
+        pauseStartTime = null;
+    }
+    
+    timerInterval = setInterval(updateElapsedTime, 1000);
+    
+    // Actualizar UI
+    const pauseBtn = document.querySelector('form[action="../controllers/time.php?action=resume"] button');
+    if (pauseBtn) {
+        pauseBtn.innerHTML = '<i class="fas fa-pause me-2"></i> PAUSAR JORNADA';
+        pauseBtn.classList.remove('btn-success');
+        pauseBtn.classList.add('btn-warning');
+        pauseBtn.form.action = '../controllers/time.php?action=pause';
+    }
+}
+
 // INICIA INMEDIATAMENTE AL CARGAR LA PAGINA
-setInterval(updateElapsedTime, 1000);
+timerInterval = setInterval(updateElapsedTime, 1000);
 updateElapsedTime();
 <?php endif; ?>
 

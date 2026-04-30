@@ -136,8 +136,10 @@ function handleRegister($userModel) {
     $result = $userModel->register($username, $password, $role);
 
     if ($result['success']) {
+        // Autologin despues de registro exitoso
+        $loginResult = $userModel->login($username, $password);
         $_SESSION['success_message'] = $result['message'];
-        redirect('controllers/auth.php?action=login');
+        redirect('../views/dashboard.php');
     } else {
         $error = $result['message'];
         include __DIR__ . '/../views/register.php';

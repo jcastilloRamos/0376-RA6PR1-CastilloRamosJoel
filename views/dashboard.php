@@ -220,6 +220,7 @@ $dailyProgress = ($todayHours / $dailyGoal) * 100;
                 <a href="dashboard.php" class="nav-link active"><i class="fas fa-home"></i> Dashboard</a>
                 <a href="clock.php" class="nav-link"><i class="fas fa-stopwatch"></i> Control</a>
                 <a href="reports.php" class="nav-link"><i class="fas fa-chart-bar"></i> Reportes</a>
+                <a href="incidents.php" class="nav-link"><i class="fas fa-exclamation-triangle"></i> Incidencias</a>
                 <?php if($role == 'admin'): ?>
                 <a href="admin/crud.php" class="nav-link"><i class="fas fa-cog"></i> Admin</a>
                 <?php endif; ?>
